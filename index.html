@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <meta name="theme-color" content="#7c6af7"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="Migraine"/>
+  <meta name="description" content="Suivi intelligent des migraines — analyse, prédiction, rapport médical"/>
+  <title>MigraineTracker</title>
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="stylesheet" href="css/style.css"/>
+  <!-- Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/dexie@3/dist/dexie.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ═══════════════════════════════════════════════════════
+       PAGE 1 — NOUVELLE CRISE
+  ════════════════════════════════════════════════════════ -->
+  <div id="crisis-page" class="page">
+    <div class="page-header">
+      <h1 id="crisis-page-title">Nouvelle crise</h1>
+      <p>Enregistrez rapidement une crise de migraine</p>
+    </div>
+
+    <!-- Date & Heure -->
+    <div class="form-section" style="margin-top:12px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="form-group mb-0">
+          <label>📅 Date</label>
+          <input type="date" id="crisis-date"/>
+        </div>
+        <div class="form-group mb-0">
+          <label>🕐 Heure de début</label>
+          <input type="time" id="crisis-time"/>
+        </div>
+      </div>
+    </div>
+
+    <!-- Durée & Intensité -->
+    <div class="form-section" style="margin-top:12px;">
+      <div class="form-group mb-0">
+        <label>⏱️ Durée (heures)</label>
+        <input type="number" id="crisis-duration" min="0" max="168" step="0.5" placeholder="ex: 4"/>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:10px;">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/></svg>
+        Intensité de la douleur
+      </div>
+      <div class="slider-wrap intensity-slider">
+        <span style="font-size:0.75rem;color:var(--text-muted);">1</span>
+        <input type="range" id="crisis-intensity" min="1" max="10" value="5"/>
+        <span style="font-size:0.75rem;color:var(--text-muted);">10</span>
+        <div class="slider-value" id="intensity-val">5</div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:var(--text-muted);margin-top:4px;">
+        <span>Légère</span><span>Modérée</span><span>Sévère</span>
+      </div>
+    </div>
+
+    <!-- Localisation -->
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="5" r="3"/><path d="M12 8v3M8 14a4 4 0 018 0"/></svg>
+        Localisation de la douleur
+      </div>
+      <div class="tag-grid" id="loc-tags"></div>
+    </div>
+
+    <!-- Symptômes -->
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22s-8-4.5-8-11.8A8 8 0 0112 2a8 8 0 018 8.2c0 7.3-8 11.8-8 11.8z"/></svg>
+        Symptômes associés
+      </div>
+      <div class="tag-grid" id="sym-tags"></div>
+    </div>
+
+    <!-- Déclencheurs -->
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        Facteurs déclencheurs
+      </div>
+      <div class="tag-grid" id="dec-tags"></div>
+    </div>
+
+    <!-- Traitements -->
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0016.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 002 8.5c0 2.3 1.5 4.05 3 5.5l7 7 7-7z"/></svg>
+        Traitements pris
+      </div>
+      <div class="tag-grid" id="tra-tags"></div>
+    </div>
+
+    <!-- Échelles -->
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        Évaluations
+      </div>
+
+      <div class="form-group">
+        <label>😌 Soulagement obtenu</label>
+        <div class="slider-wrap">
+          <span style="font-size:0.75rem;color:var(--text-muted);">1</span>
+          <input type="range" id="crisis-relief" min="1" max="5" value="3"/>
+          <span style="font-size:0.75rem;color:var(--text-muted);">5</span>
+          <div class="slider-value" id="relief-val">3</div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>🌙 Qualité du sommeil avant</label>
+        <div class="slider-wrap">
+          <span style="font-size:0.75rem;color:var(--text-muted);">1</span>
+          <input type="range" id="crisis-sleep" min="1" max="5" value="3"/>
+          <span style="font-size:0.75rem;color:var(--text-muted);">5</span>
+          <div class="slider-value" id="sleep-val">3</div>
+        </div>
+      </div>
+
+      <div class="form-group mb-0">
+        <label>😤 Niveau de stress</label>
+        <div class="slider-wrap">
+          <span style="font-size:0.75rem;color:var(--text-muted);">1</span>
+          <input type="range" id="crisis-stress" min="1" max="5" value="3"/>
+          <span style="font-size:0.75rem;color:var(--text-muted);">5</span>
+          <div class="slider-value" id="stress-val">3</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toggles -->
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+        Contexte
+      </div>
+      <div class="toggle-row" style="margin-bottom:12px;">
+        <label>🍷 Consommation d'alcool (24h)</label>
+        <label class="toggle"><input type="checkbox" id="crisis-alcool"/><span class="toggle-slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <label>🏃 Activité physique intense (24h)</label>
+        <label class="toggle"><input type="checkbox" id="crisis-activite"/><span class="toggle-slider"></span></label>
+      </div>
+    </div>
+
+    <!-- Notes -->
+    <div class="form-section">
+      <div class="form-group">
+        <label>📝 Notes libres</label>
+        <textarea id="crisis-notes" placeholder="Contexte particulier, observations..."></textarea>
+      </div>
+    </div>
+
+    <!-- Submit -->
+    <div style="padding:0 16px 8px;">
+      <button class="btn btn-primary btn-full" id="crisis-submit-btn" onclick="saveCrisisForm()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        Enregistrer la crise
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════
+       PAGE 2 — HISTORIQUE
+  ════════════════════════════════════════════════════════ -->
+  <div id="history-page" class="page">
+    <div class="page-header">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <div>
+          <h1>Historique</h1>
+          <p id="history-count">— crises enregistrées</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Search -->
+    <div class="search-bar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" placeholder="Chercher par note, traitement, déclencheur..." oninput="onHistorySearch(this.value)"/>
+    </div>
+
+    <!-- Filters -->
+    <div class="filter-tabs">
+      <button class="filter-tab active" data-filter="all" onclick="setHistoryFilter('all')">Tout</button>
+      <button class="filter-tab" data-filter="week" onclick="setHistoryFilter('week')">7 jours</button>
+      <button class="filter-tab" data-filter="month" onclick="setHistoryFilter('month')">Ce mois</button>
+      <button class="filter-tab" data-filter="year" onclick="setHistoryFilter('year')">Cette année</button>
+      <button class="filter-tab" data-filter="severe" onclick="setHistoryFilter('severe')">Sévères (≥7)</button>
+    </div>
+
+    <div id="history-list" style="margin-top:8px;"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════
+       PAGE 3 — VISUALISATION
+  ════════════════════════════════════════════════════════ -->
+  <div id="charts-page" class="page">
+    <div class="page-header">
+      <h1>Visualisation</h1>
+      <p>Graphiques et calendriers de vos crises</p>
+    </div>
+
+    <!-- Chart tabs -->
+    <div class="chart-tabs">
+      <button class="chart-tab active" data-tab="monthly" onclick="setChartTab('monthly')">Par mois</button>
+      <button class="chart-tab" data-tab="intensity" onclick="setChartTab('intensity')">Intensité</button>
+      <button class="chart-tab" data-tab="duration" onclick="setChartTab('duration')">Durée</button>
+      <button class="chart-tab" data-tab="treatment" onclick="setChartTab('treatment')">Traitements</button>
+    </div>
+
+    <div class="card">
+      <div class="chart-container">
+        <canvas id="main-chart"></canvas>
+      </div>
+    </div>
+
+    <!-- Calendar annuel -->
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        Calendrier annuel
+      </div>
+      <div id="annual-calendar"></div>
+    </div>
+
+    <!-- Heatmap -->
+    <div class="card" style="overflow-x:auto;">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        Heatmap annuelle
+      </div>
+      <div id="heatmap-container" style="overflow-x:auto;padding-bottom:4px;"></div>
+      <div id="heatmap-legend" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════
+       PAGE 4 — ANALYSE
+  ════════════════════════════════════════════════════════ -->
+  <div id="analysis-page" class="page">
+    <div class="page-header">
+      <h1>Analyse</h1>
+      <p>Déclencheurs, corrélations et tendances</p>
+    </div>
+
+    <div style="margin-top:12px;" id="analysis-content">
+      <div class="spinner"></div>
+    </div>
+
+    <div class="card" style="margin-top:4px;">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0016.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 002 8.5c0 2.3 1.5 4.05 3 5.5l7 7 7-7z"/></svg>
+        Efficacité des traitements
+      </div>
+      <div id="treatment-bars"></div>
+    </div>
+
+    <!-- Generate Report -->
+    <div style="padding:0 16px 8px;">
+      <button class="btn btn-primary btn-full" onclick="generatePDFReport()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        Générer rapport PDF pour neurologue
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════
+       PAGE 5 — PRÉDICTION
+  ════════════════════════════════════════════════════════ -->
+  <div id="prediction-page" class="page">
+    <div class="page-header">
+      <h1>Risque du jour</h1>
+      <p>Score basé sur vos données personnelles</p>
+    </div>
+
+    <div style="margin-top:12px;">
+      <div class="risk-widget" id="risk-widget">
+        <div class="spinner"></div>
+      </div>
+    </div>
+
+    <!-- Conseils du jour -->
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        Conseils du jour
+      </div>
+      <div id="risk-advice"></div>
+    </div>
+
+    <!-- Historique du risque -->
+    <div class="card">
+      <div class="card-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Historique du risque (30 jours)
+      </div>
+      <div class="chart-container">
+        <canvas id="risk-history-chart"></canvas>
+      </div>
+    </div>
+
+    <!-- Méthodologie -->
+    <div class="card" style="background:var(--bg-input);">
+      <div class="card-title" style="margin-bottom:8px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>
+        Comment fonctionne le score ?
+      </div>
+      <div style="font-size:0.78rem;color:var(--text-secondary);line-height:1.6;">
+        Le score combine : fréquence récente des crises (35 pts), délai depuis la dernière crise (20 pts), 
+        historique par jour de semaine (15 pts), données Garmin si disponibles (15 pts), 
+        et stress moyen récent (10 pts). Le modèle s'améliore avec l'accumulation de données.
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════
+       PAGE 6 — PARAMÈTRES
+  ════════════════════════════════════════════════════════ -->
+  <div id="settings-page" class="page">
+    <div class="page-header">
+      <h1>Paramètres</h1>
+      <p>Personnalisation et gestion des données</p>
+    </div>
+
+    <!-- Patient -->
+    <div class="settings-section-title">Informations médicales</div>
+    <div class="card" style="margin-top:0;">
+      <div class="form-group">
+        <label>Nom du patient</label>
+        <input type="text" id="set-patient-name" placeholder="Votre nom (pour les rapports)"/>
+      </div>
+      <div class="form-group">
+        <label>Âge</label>
+        <input type="number" id="set-patient-age" placeholder="Votre âge" min="1" max="120"/>
+      </div>
+      <div class="form-group mb-0">
+        <label>Nom du médecin</label>
+        <input type="text" id="set-doctor-name" placeholder="Dr ..."/>
+      </div>
+      <div style="margin-top:14px;">
+        <button class="btn btn-secondary btn-full" onclick="savePatientInfo()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/></svg>
+          Enregistrer
+        </button>
+      </div>
+    </div>
+
+    <!-- Apparence -->
+    <div class="settings-section-title">Apparence</div>
+    <div class="card" style="margin-top:0;">
+      <div class="toggle-row" style="margin-bottom:16px;">
+        <label>☀️ Mode clair</label>
+        <label class="toggle">
+          <input type="checkbox" id="theme-toggle" onchange="toggleTheme(this.checked)"/>
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <label style="display:block;font-size:0.82rem;color:var(--text-secondary);margin-bottom:8px;">🎨 Couleur d'accent</label>
+      <div class="color-swatches" id="color-swatches"></div>
+    </div>
+
+    <!-- Personnaliser les listes -->
+    <div class="settings-section-title">Personnaliser les formulaires</div>
+    <div style="margin:0 16px;">
+      <div class="settings-item" onclick="openEditList('traitements')">
+        <div><div class="settings-item-label">💊 Traitements</div><div class="settings-item-sub">Modifier la liste des traitements</div></div>
+        <div class="settings-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+      </div>
+      <div class="settings-item" onclick="openEditList('symptomes')">
+        <div><div class="settings-item-label">🤒 Symptômes</div><div class="settings-item-sub">Modifier la liste des symptômes</div></div>
+        <div class="settings-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+      </div>
+      <div class="settings-item" onclick="openEditList('localisations')">
+        <div><div class="settings-item-label">🧠 Localisations</div><div class="settings-item-sub">Modifier les zones de douleur</div></div>
+        <div class="settings-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+      </div>
+      <div class="settings-item" onclick="openEditList('declencheurs')">
+        <div><div class="settings-item-label">⚡ Déclencheurs</div><div class="settings-item-sub">Modifier la liste des déclencheurs</div></div>
+        <div class="settings-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+      </div>
+    </div>
+
+    <!-- Garmin -->
+    <div class="settings-section-title">Intégration Garmin</div>
+    <div class="card" style="margin-top:0;">
+      <div style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:12px;line-height:1.5;">
+        Importez vos données de sommeil et d'activité depuis Garmin Connect pour améliorer la prédiction des crises.
+      </div>
+      <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:12px;">
+        <strong>Comment exporter depuis Garmin Connect :</strong><br>
+        Garmin Connect → Profil → Paramètres → Exportation des données → Télécharger
+      </div>
+      <div id="garmin-record-count" style="font-size:0.78rem;color:var(--accent);margin-bottom:12px;">
+        Aucune donnée Garmin importée
+      </div>
+      <button class="btn btn-secondary btn-full" onclick="triggerGarminImport()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="8 17 12 21 16 17"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.88 18.09A5 5 0 0018 9h-1.26A8 8 0 103 16.29"/></svg>
+        Importer fichier Garmin (JSON/CSV)
+      </button>
+      <input type="file" id="garmin-file-input" accept=".json,.csv" style="display:none;" onchange="handleGarminImport(event)"/>
+    </div>
+
+    <!-- Sauvegarde -->
+    <div class="settings-section-title">Sauvegarde & Export</div>
+    <div class="card" style="margin-top:0;display:flex;flex-direction:column;gap:10px;">
+      <button class="btn btn-success btn-full" onclick="doExportJSON()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Exporter sauvegarde JSON
+      </button>
+      <button class="btn btn-secondary btn-full" onclick="doExportCSV()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Exporter données CSV
+      </button>
+      <button class="btn btn-secondary btn-full" onclick="triggerImport()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Importer sauvegarde
+      </button>
+      <input type="file" id="import-file-input" accept=".json" style="display:none;" onchange="handleImport(event)"/>
+    </div>
+
+    <!-- Danger zone -->
+    <div class="settings-section-title">Zone dangereuse</div>
+    <div class="card" style="margin-top:0;border-color:rgba(224,92,122,0.2);">
+      <button class="btn btn-danger btn-full" onclick="clearAllData()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
+        Supprimer toutes les données
+      </button>
+    </div>
+
+    <!-- Version -->
+    <div style="text-align:center;padding:20px 0 8px;font-size:0.72rem;color:var(--text-muted);">
+      MigraineTracker v1.2 · PWA · Données stockées localement
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════
+       NAVIGATION BAS
+  ════════════════════════════════════════════════════════ -->
+  <nav class="bottom-nav">
+    <button class="nav-btn" data-page="history" onclick="navigateTo('history')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+      <span>Historique</span>
+    </button>
+    <button class="nav-btn" data-page="charts" onclick="navigateTo('charts')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      <span>Graphiques</span>
+    </button>
+    <button class="nav-btn cta" data-page="crisis" onclick="navigateTo('crisis')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </button>
+    <button class="nav-btn" data-page="analysis" onclick="navigateTo('analysis')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Analyse</span>
+    </button>
+    <button class="nav-btn" data-page="prediction" onclick="navigateTo('prediction')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      <span>Risque</span>
+    </button>
+  </nav>
+
+</div><!-- #app -->
+
+<!-- ═══════════════════════════════════════════════════════
+     MODALS
+════════════════════════════════════════════════════════ -->
+
+<!-- Delete confirm -->
+<div class="modal-overlay" id="delete-modal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">🗑️ Supprimer cette crise ?</div>
+    <p style="font-size:0.87rem;color:var(--text-secondary);margin-bottom:20px;">Cette action est irréversible.</p>
+    <div style="display:flex;gap:10px;">
+      <button class="btn btn-secondary flex-1" onclick="closeModal('delete-modal')">Annuler</button>
+      <button class="btn btn-danger flex-1" id="delete-confirm-btn">Supprimer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Clear all data confirm -->
+<div class="modal-overlay" id="clear-data-modal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">⚠️ Supprimer toutes les données ?</div>
+    <p style="font-size:0.87rem;color:var(--text-secondary);margin-bottom:20px;">
+      <strong>Attention :</strong> Toutes vos crises, données Garmin et paramètres seront définitivement supprimés. 
+      Exportez d'abord une sauvegarde si vous souhaitez conserver vos données.
+    </p>
+    <div style="display:flex;gap:10px;">
+      <button class="btn btn-secondary flex-1" onclick="closeModal('clear-data-modal')">Annuler</button>
+      <button class="btn btn-danger flex-1" id="clear-confirm-btn">Tout supprimer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit list modal -->
+<div class="modal-overlay" id="edit-list-modal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="edit-list-title">Modifier la liste</div>
+
+    <!-- Add new item -->
+    <div style="display:flex;gap:8px;margin-bottom:16px;">
+      <input type="text" id="new-list-item" placeholder="Ajouter un élément..." style="flex:1;"
+             onkeydown="if(event.key==='Enter') addListItem()"/>
+      <button class="btn btn-primary" onclick="addListItem()" style="padding:10px 16px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+    </div>
+
+    <div id="edit-list-items"></div>
+
+    <div style="margin-top:16px;">
+      <button class="btn btn-secondary btn-full" onclick="closeModal('edit-list-modal')">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings shortcut in nav -->
+<div style="position:fixed;top:12px;right:12px;z-index:50;">
+  <button onclick="navigateTo('settings')" style="background:var(--bg-card);border:1px solid var(--border);color:var(--text-secondary);width:36px;height:36px;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:var(--transition);">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+  </button>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Scripts -->
+<script src="js/db.js"></script>
+<script src="js/page-crisis.js"></script>
+<script src="js/page-history.js"></script>
+<script src="js/page-charts.js"></script>
+<script src="js/page-analysis.js"></script>
+<script src="js/page-prediction.js"></script>
+<script src="js/page-settings.js"></script>
+<script src="js/garmin.js"></script>
+<script src="js/pdf-report.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>
